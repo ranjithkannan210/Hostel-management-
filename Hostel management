@@ -1,0 +1,339 @@
+
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <string>
+#include <iomanip>
+#include <limits>
+using namespace std;
+
+class Room {
+public:
+    int number;
+    string type;
+    double price;
+    bool booked;
+};
+
+class Booking {
+public:
+    string name, phone, date;
+    int roomNumber, nights;
+};
+
+vector<Room> rooms;
+vector<Booking> bookings;
+
+// Save room details
+void saveRooms() {
+    ofstream file("rooms.txt");
+
+    for (const auto &r : rooms) {
+        file << r.number << "|" << r.type << "|"
+             << r.price << "|" << r.booked << "\n";
+    }
+}
+
+// Save booking details
+void saveBookings() {
+    ofstream file("bookings.txt");
+
+    for (const auto &b : bookings) {
+        file << b.name << "|" << b.phone << "|"
+             << b.roomNumber << "|" << b.date << "|"
+             << b.nights << "\n";
+    }
+}
+
+// Load data from files
+void loadData() {
+    ifstream roomFile("rooms.txt");
+
+    if (!roomFile) {
+        rooms = {
+            {101, "Single", 1000, false},
+            {102, "Single", 1000, false},
+            {103, "Double", 1800, false},
+            {104, "Double", 1800, false},
+            {105, "Deluxe", 2500, false}
+        };
+        saveRooms();
+    } else {
+        Room r;
+        string line;
+
+        while (getline(roomFile, line)) {
+            size_t p1 = line.find('|');
+            size_t p2 = line.find('|', p1 + 1);
+            size_t p3 = line.find('|', p2 + 1);
+
+            if (p1 == string::npos ||
+                p2 == string::npos ||
+                p3 == string::npos)
+                continue;
+
+            try {
+                r.number = stoi(line.substr(0, p1));
+                r.type = line.substr(p1 + 1, p2 - p1 - 1);
+                r.price = stod(line.substr(p2 + 1, p3 - p2 - 1));
+                r.booked = (stoi(line.substr(p3 + 1)) != 0);
+                rooms.push_back(r);
+            } catch (...) {
+                continue;
+            }
+        }
+    }
+
+    ifstream bookingFile("bookings.txt");
+
+    if (bookingFile) {
+        string line;
+
+        while (getline(bookingFile, line)) {
+            size_t p1 = line.find('|');
+            size_t p2 = line.find('|', p1 + 1);
+            size_t p3 = line.find('|', p2 + 1);
+            size_t p4 = line.find('|', p3 + 1);
+
+            if (p1 == string::npos ||
+                p2 == string::npos ||
+                p3 == string::npos ||
+                p4 == string::npos)
+                continue;
+
+            try {
+                Booking b;
+                b.name = line.substr(0, p1);
+                b.phone = line.substr(p1 + 1, p2 - p1 - 1);
+                b.roomNumber = stoi(line.substr(p2 + 1, p3 - p2 - 1));
+                b.date = line.substr(p3 + 1, p4 - p3 - 1);
+                b.nights = stoi(line.substr(p4 + 1));
+
+                if (b.nights > 0)
+                    bookings.push_back(b);
+            } catch (...) {
+                continue;
+            }
+        }
+    }
+
+    // Synchronize room status with bookings
+    for (auto &r : rooms) {
+        r.booked = false;
+
+        for (const auto &b : bookings) {
+            if (r.number == b.roomNumber) {
+                r.booked = true;
+                break;
+            }
+        }
+    }
+
+    saveRooms();
+}
+
+// Show available rooms
+void showRooms() {
+    cout << "\n--- AVAILABLE ROOMS ---\n";
+
+    for (const auto &r : rooms) {
+        if (!r.booked) {
+            cout << "Room: " << r.number
+                 << " | Type: " << r.type
+                 << " | Price: Rs." << r.price << endl;
+        }
+    }
+}
+
+// Book a room
+void bookRoom() {
+    showRooms();
+
+    int number;
+    cout << "\nEnter room number: ";
+
+    if (!(cin >> number)) {
+        cout << "Invalid room number!\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        return;
+    }
+
+    for (const auto &r : rooms) {
+        if (r.number == number && r.booked) {
+            cout << "Room already booked!\n";
+            return;
+        }
+    }
+
+    bool found = false;
+
+    for (auto &r : rooms) {
+        if (r.number == number) {
+            found = true;
+
+            Booking b;
+            b.roomNumber = number;
+
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            cout << "Enter guest name: ";
+            getline(cin, b.name);
+
+            cout << "Enter phone number: ";
+            getline(cin, b.phone);
+
+            cout << "Enter check-in date (DD-MM-YYYY): ";
+            getline(cin, b.date);
+
+            cout << "Enter number of nights: ";
+
+            if (!(cin >> b.nights) || b.nights <= 0) {
+                cout << "Invalid number of nights!\n";
+                cin.clear();
+                cin.ignore(numeric_limits<streamsize>::max(), '\n');
+                return;
+            }
+
+            r.booked = true;
+            bookings.push_back(b);
+
+            saveRooms();
+            saveBookings();
+
+            cout << "\nRoom booked successfully!\n";
+            break;
+        }
+    }
+
+    if (!found)
+        cout << "Room not found!\n";
+}
+
+// List current bookings
+void listBookings() {
+    cout << "\n--- CURRENT BOOKINGS ---\n";
+
+    if (bookings.empty()) {
+        cout << "No current bookings.\n";
+        return;
+    }
+
+    for (const auto &b : bookings) {
+        cout << "\nGuest Name: " << b.name
+             << "\nPhone: " << b.phone
+             << "\nRoom Number: " << b.roomNumber
+             << "\nCheck-in Date: " << b.date
+             << "\nNights: " << b.nights << endl;
+    }
+}
+
+// Check out and generate bill
+void checkOut() {
+    int number;
+
+    cout << "\nEnter room number for checkout: ";
+
+    if (!(cin >> number)) {
+        cout << "Invalid room number!\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        return;
+    }
+
+    for (auto it = bookings.begin(); it != bookings.end(); ++it) {
+        if (it->roomNumber == number) {
+            double price = 0;
+
+            for (const auto &r : rooms) {
+                if (r.number == number) {
+                    price = r.price;
+                    break;
+                }
+            }
+
+            double total = price * it->nights;
+
+            cout << "\n========== HOTEL BILL ==========\n";
+            cout << "Guest Name    : " << it->name << endl;
+            cout << "Phone Number  : " << it->phone << endl;
+            cout << "Room Number   : " << it->roomNumber << endl;
+            cout << "Check-in Date : " << it->date << endl;
+            cout << "Total Nights  : " << it->nights << endl;
+            cout << "Price/Night   : Rs." << fixed
+                 << setprecision(2) << price << endl;
+            cout << "--------------------------------\n";
+            cout << "Total Amount  : Rs." << total << endl;
+            cout << "================================\n";
+
+            bookings.erase(it);
+
+            for (auto &r : rooms) {
+                if (r.number == number)
+                    r.booked = false;
+            }
+
+            saveRooms();
+            saveBookings();
+
+            cout << "Checkout completed successfully!\n";
+            return;
+        }
+    }
+
+    cout << "No booking found for this room!\n";
+}
+
+// Main menu
+int main() {
+    loadData();
+
+    int choice;
+
+    do {
+        cout << "\n===== HOTEL MANAGEMENT SYSTEM =====\n";
+        cout << "1. Show Free Rooms\n";
+        cout << "2. Book a Room\n";
+        cout << "3. Check Out and Print Bill\n";
+        cout << "4. List Current Bookings\n";
+        cout << "5. Exit\n";
+        cout << "Enter your choice: ";
+
+        if (!(cin >> choice)) {
+            cout << "Invalid input! Enter a number.\n";
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            continue;
+        }
+
+        switch (choice) {
+            case 1:
+                showRooms();
+                break;
+
+            case 2:
+                bookRoom();
+                break;
+
+            case 3:
+                checkOut();
+                break;
+
+            case 4:
+                listBookings();
+                break;
+
+            case 5:
+                saveRooms();
+                saveBookings();
+                cout << "Thank you! Hotel system closed.\n";
+                break;
+
+            default:
+                cout << "Invalid choice! Try again.\n";
+        }
+
+    } while (choice != 5);
+
+    return 0;
+}
